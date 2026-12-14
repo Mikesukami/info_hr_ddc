@@ -6,6 +6,11 @@ require __DIR__ . "/profile.php";
 require __DIR__ . "/records.php";
 require __DIR__ . "/admin.php";
 require __DIR__ . "/settings.php";
+require __DIR__ . "/executives.php";
+require __DIR__ . "/executive_import.php";
+require __DIR__ . "/executive_media.php";
+require __DIR__ . "/executive_positions.php";
+require __DIR__ . "/executive_personal_reports.php";
 
 // ชื่อ page ต้องอยู่ใน app/routes.php และผ่านการตรวจสิทธิ์ใน index.php ก่อน
 function render_content(string $page): void
@@ -21,6 +26,20 @@ function render_content(string $page): void
         "return_form" => period_form_view("return"),
         "cancel_form" => period_form_view("cancel"),
         "reports" => reports_view(),
+        "executives" => executives_view(),
+        "executive_detail" => executive_detail_view(),
+        "executive_form" => executive_form_view(),
+        "executive_career_form" => executive_career_form_view(),
+        "executive_education_form" => executive_education_form_view(),
+        "executive_import" => executive_import_view(),
+        "executive_links" => executive_links_view(),
+        "executive_positions" => executive_positions_view(),
+        "executive_group_form" => executive_group_form_view(),
+        "executive_position_form" => executive_position_form_view(),
+        "executive_position_report" => executive_position_report_view(),
+        "executive_personal_report" => executive_personal_report_view(),
+        "executive_report_versions" => executive_report_versions_view(),
+        "executive_report_version" => executive_report_version_view(),
         "users" => users_view(),
         "profile" => profile_view(),
         "user_profile" => profile_view(true),

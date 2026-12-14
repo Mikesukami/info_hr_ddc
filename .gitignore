@@ -1,2 +1,17 @@
 storage/
 Picture for dev/
+
+# Local database exports (keep install.sql and upgrade scripts)
+/database/study_leave*.sql
+
+# Composer project manifests are development-only; keep app/vendor runtime
+/composer.json
+/composer.lock
+
+# Bundled PDF library: exclude development and temporary files
+/app/vendor/mpdf/mpdf/.github/
+/app/vendor/mpdf/mpdf/phpstan*.neon
+/app/vendor/mpdf/mpdf/phpunit.xml
+/app/vendor/mpdf/mpdf/ruleset.xml
+/app/vendor/mpdf/mpdf/tmp/
+/app/vendor/psr/http-message/docs/

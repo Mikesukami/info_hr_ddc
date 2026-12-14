@@ -191,3 +191,80 @@ ErrorDocument 503 /study%20leave/error.php
 - ลบ terminal ไม่ต้องแก้สถานะคงที่: `case_select()` คำนวณจากช่วงที่เหลืออยู่แล้ว ส่วนลบทั้งแฟ้มลบลูกก่อนแม่เพื่อรักษา FK
 - DELETE และ audit อยู่ใน transaction เดียวกัน; `audit_logs` ไม่ถูกลบ และเก็บ snapshot แฟ้ม/รายการก่อนลบ หาก audit ล้มเหลว DELETE จะ rollback
 - `record_delete_form()` สร้างปุ่มเฉพาะ Super Admin; `assets/ui.js` อธิบายผลและตั้งค่าการยืนยันเฉพาะเมื่อกดยืนยันใน modal
+# โมดูลผู้บริหาร ระยะ 2
+
+| ส่วน | หน้าที่ |
+|---|---|
+| `app/executives.php` | SQL อ่านข้อมูล / ตรวจ input / transaction บันทึกและลบ / คำนวณระยะเวลา |
+| `app/views/executives.php` | หน้ารายการ รายบุคคล ฟอร์มบุคคล และฟอร์มประวัติดำรงตำแหน่ง |
+| `assets/executives.css` | ขนาดและ layout เฉพาะโมดูล ใช้ UI/datepicker/dropdown เดิม |
+| `database/upgrade_executives_core.sql` | เพิ่ม executives และ executive_career_history โดยไม่แก้ข้อมูลเดิม |
+
+Flow: `index.php` ตรวจ Login/role/CSRF → action ใน executives.php → validate → transaction + lock revision → INSERT/UPDATE/DELETE + audit → redirect → view
+
+- ข้อมูลผู้บริหารไม่ใช่บัญชี users; FK created_by/updated_by ใช้เพื่อระบุผู้ทำรายการเท่านั้น
+- ทุกหน้าใหม่กำหนด role ใน routes.php และทุก action ตรวจ role ซ้ำ; หน้าฟอร์มตรวจสิทธิ์ซ้ำใน view
+- การแก้ประวัติใช้ executive_id + entry_id ตรวจคู่กัน ป้องกันแก้รายการข้ามบุคคล และเพิ่ม revision ของบุคคลทุกครั้ง
+- เลขบัตรเป็น CHAR(13) nullable/unique ภายในโมดูล ไม่ใช้ชื่อเป็น unique key; บังคับเพียงรูปแบบ ไม่ถือเป็นการยืนยันตัวบุคคล
+- ไม่เก็บอายุ/อายุราชการ/ระยะเวลาค้างในตาราง ไม่คำนวณวันเกษียณอัตโนมัติ
+- ประวัติหน่วยงาน/กรมในอดีตเก็บข้อความ รองรับข้อมูลที่ไม่มีใน reference_values
+- Audit ของข้อมูลบุคคลเก็บรายชื่อช่องที่เปลี่ยน ไม่ทำสำเนาเลขบัตร/การศึกษาทั้งชุด; การลบบุคคลเก็บรหัส ชื่อ และจำนวนรายการที่ลบ ไม่ใช่ระบบกู้คืน
+- Audit ของประวัติดำรงตำแหน่งเก็บข้อมูลก่อน/หลังตามงานเดิม ต้องอยู่ภายใต้นโยบาย retention ของหน่วยงาน
+- ตารางใหม่ตรวจเฉพาะหน้า/คำสั่งโมดูล ไม่ query จากหน้าลาเดิม เพื่อไม่ทำให้ระบบลาใช้ไม่ได้ขณะยังไม่ Import SQL
+- รูปภาพ / นำเข้า Excel / เชื่อมลา / กรอบตำแหน่งรายงาน / PDF/Word ยังรออนุญาตระยะถัดไป ไม่เพิ่ม dependency GD/ZIP ในระยะนี้
+
+# โมดูลผู้บริหาร ระยะ 3
+
+- `app/xlsx_reader.php`: ตัวอ่าน XLSX ขอบเขตจำกัด ใช้ PHP ZIP/DOM ที่เครื่อง Server เปิดไว้ ไม่ extract ZIP ลง disk ไม่รันสูตร ปฏิเสธ DTD/entity/external relationships และจำกัดขนาด XML/จำนวนเซลล์
+- `app/executive_import.php`: upload จริงผ่าน `is_uploaded_file` → ชื่อไฟล์สุ่มใน storage → mapping whitelist → validate ด้วยชุดเดียวกับฟอร์ม → preview เฉพาะข้อมูลที่เลือกใน session → ลบต้นฉบับ → commit ที่เลือกพร้อม audit ใน transaction
+- `app/views/executive_import.php`: เลือกชีต/แถวหัวตาราง จับคู่คอลัมน์/หน่วยงาน ตัวอย่างก่อน–หลัง เลขบัตรปิดบัง ไม่สร้างหน่วยงานอ้างอิงโดยอัตโนมัติ
+- state ผูก actor/อายุ 30 นาที/สุ่ม batch token แยกจาก CSRF; commit ตรวจ id + revision และ unique national_id อีกครั้ง ป้องกันเปลี่ยนข้อมูลระหว่าง preview กับ commit
+- `database/upgrade_executives_phase3.sql`: เพิ่ม `executive_education_history` แบบ one-to-many และย้าย `education_text` เดิมเป็นหนึ่งรายการ ไม่เดาแยกบรรทัด การติดตั้งใหม่รวมใน install.sql แล้ว
+- คอลัมน์ `executives.education_text` คงโครงสร้างไว้เพื่อความเข้ากันได้ ฟอร์มบุคคลและ Excel ไม่เขียนข้อมูลใหม่ แสดง fallback ก่อน upgrade; SQL ย้ายข้อความครบเป็นหนึ่งรายการแล้วล้างสำเนาเก่าเมื่อยืนยันว่าตรงกัน เพื่อไม่ให้ข้อความที่แก้/ลบแล้วซ่อนค้างในตารางบุคคล
+- การศึกษาแต่ละรายการยาวไม่เกิน 6,000 ตัวอักษร ใช้ executive_id + entry_id ตรวจคู่ ล็อกบุคคลและตรวจ revision เช่นเดียวกับ career ลบลูกก่อนแม่เมื่อ Super Admin ลบบุคคล Audit ไม่คัดลอกข้อความการศึกษา
+- รายการการศึกษาเรียงตาม id (ลำดับบันทึก) ไม่มีการเดาปีจบจากข้อความ; หากเพิ่ม reports ในอนาคตให้อ่านตารางลูกนี้ ไม่ใช้ education_text
+- ทดสอบนอก project ด้วยฐานข้อมูลชั่วคราวและข้อมูลจำลอง ครอบคลุม migration/CRUD/สิทธิ์/rollback/revision/reader/preview/commit/expiry และ responsive views ไม่เก็บไฟล์ทดสอบในชุด deploy
+
+# โมดูลผู้บริหาร ระยะ 4
+
+- `database/upgrade_executives_phase4.sql`: เพิ่ม note แบบ nullable ในประวัติการศึกษา/ดำรงตำแหน่ง, ตาราง executive_photos และ executive_leave_links ไม่มีการแก้ users/ข้อมูลทะเบียนลาเดิม ติดตั้งใหม่รวมใน install.sql
+- `app/executive_media.php` โหลดจาก executives.php: ตรวจ schema, หมายเหตุไม่บังคับ 2,000 ตัวอักษร, GD resize/re-encode, upload/delete/response รูป, เชื่อม/ยกเลิก/เลือกรายงาน
+- `app/views/executive_media.php`: การ์ดรูปและตารางแฟ้มที่เชื่อมในรายบุคคล หน้าค้นแฟ้มไม่เกิน 50 รายการพร้อมตรวจบุคคลด้วยตนเอง
+- รูปตรวจ upload จริง, ขนาดไฟล์, MIME จริง, getimagesize, decoder; ปฏิเสธ SVG/GIF/ไฟล์เสีย จำกัด 8,000 px ต่อด้าน / 16 ล้าน px รวม / 5 MB ปรับ EXIF orientation เมื่อเปิด EXIF และ re-encode JPEG หลัง resize (ไม่มี metadata เดิม)
+- รองรับ GD ผ่าน extension ของ PHP ไม่ใช้ Composer/Node/WebGL เป็น runtime เก็บ BLOB JPEG ≤100 KB ใน DB เพื่อรวม backup และเลี่ยงไฟล์ orphan หลัง transaction ล้มเหลว เปลี่ยนรูปเก็บเพียงรูปปัจจุบัน
+- หน้า executive_photo ผ่าน Login/role/must_change_password ใน index.php ก่อนส่ง JPEG พร้อม no-store/private/nosniff ไม่มีไฟล์ public และไม่ใส่ภาพหรือชื่อไฟล์ต้นฉบับใน audit
+- ทุกการแก้รูป/ประวัติ/ลิงก์ล็อกบุคคลและตรวจ revision ก่อน พร้อม audit ใน transaction; การเชื่อมตรวจ revision แฟ้มต้นทางและ unique case_id ป้องกันเชื่อมผิดซ้ำ/แข่งกัน
+- include_in_report เลือกตามแฟ้ม ไม่แก้ข้อมูลต้นทาง; executive_linked_cases(id,true) เป็นจุดอ่านรายการที่เลือกสำหรับรายงานระยะถัดไป รายงานจะใช้ข้อมูลทะเบียนล่าสุด ไม่ใช่ snapshot
+- FK case_id ON DELETE CASCADE ทำให้ flow ลบแฟ้มลาเดิมยังทำงาน ลบบุคคลลบรูป/ลิงก์/ประวัติลูกก่อนโดยไม่ลบแฟ้มลา; ลบหรือยกเลิกเชื่อมจำกัด Super Admin
+- หากยังไม่ upgrade SQL ระบบเดิมยังอ่านได้ หมายเหตุว่างยังบันทึกประวัติได้ แต่กรอกหมายเหตุ/ใช้รูปหรือลิงก์จะต้อง upgrade ก่อน ไม่มีการเปลี่ยนฐานข้อมูลอัตโนมัติ
+- งานรายงานและกรอบตำแหน่งต่อในระยะ 5/6 ด้านล่าง
+
+# โมดูลผู้บริหาร ระยะ 5
+
+- `database/upgrade_executives_phase5.sql`: เพิ่ม executive_position_groups และ executive_positions แยกจากบุคคล รองรับหมวด/ลำดับ/ปิดใช้งาน/กรอบว่าง/วันที่ว่าง/ผู้ดำรง/ผู้รักษาการ และข้อความตำแหน่งรายงาน custom; ไม่อ่านรายชื่อหรือจำนวนกรอบจากภาพมา seed จริง
+- `app/executive_positions.php`: ตรวจ input/role/revision, CRUD ใน transaction พร้อม audit, FK ไม่ cascade บุคคล ป้องกันลบหมวดที่มีกรอบ ป้องกันเลือกบุคคลที่ปิดแล้วเป็นคนใหม่ (คงค่าเดิมได้) และกันผู้ดำรงกับรักษาการคนเดียวกัน
+- `app/views/executive_positions.php`: รายการหมวด/กรอบ ฟอร์มหมวด/กรอบ และตัวอย่างรายงาน เชื่อมจากหน้าผู้บริหารโดยไม่เพิ่มเมนูข้างใหม่
+- `app/executive_reports.php`: แหล่งคอลัมน์/ข้อความรายงานร่วมกันทั้ง HTML/PDF/DOCX รูปแบบ deputy 5 คอลัมน์, legal 6, internal 3 หัวตารางรวมสองชั้น, expert 6; แสดงข้อมูลปัจจุบันเท่านั้น
+- PDF ใช้ mPDF 8.3.1 พร้อม dependency จาก composer.lock และ Sarabun derivative DDC Report (OFL) ที่เพิ่ม blank U+200B เพื่อรองรับจุดตัดคำไทยของ mPDF ไม่แก้รูปร่างอักษรและแยกชื่อ/แคชจากต้นฉบับ รายละเอียดและสคริปต์สร้างฟอนต์อยู่ app/report-fonts
+- แพ็กเกจ mPDF เก็บ source/license ครบ แต่ไม่แนบ ttfonts ที่ไม่ใช้ประมาณ 87 MB ให้ใช้ app/report-fonts แทน จึงเหลือ vendor ประมาณ 5.5 MB; Composer ใช้ระหว่างพัฒนาเท่านั้น การติดตั้ง dependency ใหม่อาจนำฟอนต์ชุดใหญ่กลับมา ต้องตรวจขนาดก่อน deploy
+- Word เป็น OOXML ZIP สร้างด้วย PHP ZipArchive มี styles/table grid/fixed cell widths/repeating headers/cantSplit/keepNext/page footer/A4 orientation ไม่ใช่ HTML เปลี่ยนนามสกุล อ่านได้ด้วย Word จริง
+- ส่งออกผ่าน index.php หลังตรวจ login/role/must_change_password; อ่านข้อมูลใน transaction, จำกัด 50 หมวด/500 กรอบ, escape HTML/XML ทุกข้อความ, ไม่ใส่ national_id และไม่ดึง remote URL ใด ๆ จากข้อมูลผู้ใช้
+- ไฟล์ที่ส่งออกมี no-store/private และชื่อ ASCII คงรูปแบบ ตรวจ format/วันที่/หมวด/แนวกระดาษจาก whitelist Audit เฉพาะ IDs/count/format ไม่คัดลอกเนื้อหาทั้งรายงาน
+- `app/vendor` ถูกบล็อกด้วยกฎ app ของ .htaccess; composer.json/lock ถูกบล็อกด้วยนามสกุลด้วย แคชและไฟล์ชั่วคราวอยู่ storage ที่บล็อกเว็บ และลบไฟล์ Word ใน finally
+- ทดสอบ SQL/สิทธิ์/stale revision/ว่างและรักษาการ/ปิดใช้งาน/การลบและ rollback ใน DB แยก, ทดสอบ responsive views และเปิด .docx ด้วย Microsoft Word เพื่อ export เป็น PDF ตรวจภาพรายหน้า (เครื่องนี้ไม่มี LibreOffice สำหรับ render_docx.py)
+- รายงานรายบุคคลและ snapshot ต่อในระยะ 6 ด้านล่าง
+
+# โมดูลผู้บริหาร ระยะ 6
+
+- SQL เพิ่ม executives.report_sequence และ executive_report_versions (JSON whitelist + photo BLOB + hash/source revision/creator/as_of/version number) รวม fresh install v9 แล้ว ไม่มี auto migration
+- app/executive_personal_reports.php: POST preview เก็บเฉพาะตัวเลือก/IDs ใน session ผูก actor/id และหมดอายุ 30 นาที แล้ว redirect GET URL สั้น รองรับ IIS โดยไม่ส่งรายการประวัติจำนวนมากใน query string
+- การบันทึกตรวจ role/CSRF ผ่าน index, ล็อก parent และ revision, rebuild ข้อมูลปัจจุบันแล้วเทียบ preview_hash ป้องกันประวัติ/แฟ้มต้นทางเปลี่ยนหลังดูตัวอย่าง; counter + snapshot + audit เป็น transaction เดียว unique content hash ป้องกันบันทึกซ้ำ
+- report_sequence เป็นลำดับเอกสาร ไม่เปลี่ยน personal revision/updated_at และไม่ย้อนเลขหลังลบฉบับ
+- ระบุ selection=1 แยก initial/default จาก explicit empty; จำกัดรวม 500 ประวัติ และ JSON 512,000 bytes ตรวจ IDs เป็นของบุคคลนี้ ไม่รับข้อมูลรายงาน/รูปจาก hidden fields ของ client
+- snapshot ไม่เก็บ national_id หรือข้อมูลผู้ติดต่อ เก็บรูป JPEG ที่ผ่าน phase4 แล้วไม่เกิน 100 KB ตรวจ hash JSON/ภาพก่อนอ่าน ส่งออกเฉพาะฉบับที่บันทึก ไม่มี remote resource
+- app/executive_personal_render.php: HTML/PDF/DOCX ใช้ข้อมูลชุดเดียวกัน หมายเหตุหลายการศึกษา/ตำแหน่ง ประวัติลาแสดงทุกช่วงแยกกัน custom title, A4 portrait/landscape, รูปคงสัดส่วน หัวตารางซ้ำในเอกสารยาว
+- app/executive_reports.php แยก PDF document และ DOCX package ให้รายงานรวม/รายบุคคลใช้ร่วมกัน DOCX embed รูป JPEG ภายใน package ไม่อ้าง public URL; วันที่ในคอลัมน์แคบใช้ style SmallDate เพื่อไม่ตัดปี
+- Preview บนเว็บใช้ HTML image size/column width attributes และ CSS ภายนอกเพื่อทำงานภายใต้ CSP ที่ไม่อนุญาต inline style; mPDF ใช้ inline dimension หน่วย mm เฉพาะเอกสาร
+- ทุกบทบาทดู saved versions; draft/save/export เฉพาะ admin/superAdmin; delete version เฉพาะ superAdmin + confirmation + scoped executive/version + parent revision; whole-person delete ลบ versions ใน transaction เดิม แต่ไม่ลบ leave cases
+- Audit เก็บ metadata/version/hash/format ไม่คัดลอกเนื้อหา JSON/photo ลง audit; export private/no-store, format whitelist และ attachment ASCII พร้อม length
+- ทดสอบ fresh/upgrade ใน DB แยก, immutable snapshot, photo, role/invalid/cross-person/stale/idempotency/rollback/delete/counter, native OOXML; browser views และ mobile/confirm; HTTP PDF/DOCX headers/สิทธิ์ และ regression phase5 ตรวจ PDF/Word ด้วยภาพทุกหน้าโดยใช้ข้อมูลจำลอง ไม่แก้ installed DB

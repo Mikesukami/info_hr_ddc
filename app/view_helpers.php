@@ -68,6 +68,25 @@ function input_field(
         "</label>";
 }
 
+/** ช่องไฟล์เดียว ใช้ input จริงของฟอร์มและเพิ่มหน้าตาเมื่อ JavaScript พร้อม */
+function file_upload_field(
+    string $label,
+    string $name,
+    string $accept,
+    string $hint,
+    string $dataAttribute = "",
+): string {
+    return '<label class="file-upload">' . h($label) . ' <span class="required">*</span>' .
+        '<span class="file-upload-surface field-hint" data-file-upload-surface hidden>' .
+        '<span class="file-upload-symbol">' . icon("files") . '</span>' .
+        '<span class="file-upload-copy"><strong data-file-upload-title>ลากไฟล์มาวาง หรือคลิกเลือกไฟล์</strong>' .
+        '<span class="file-upload-meta" data-file-upload-meta aria-live="polite">' . h($hint) . '</span></span>' .
+        '<span class="file-upload-button" aria-hidden="true">เลือกไฟล์</span></span>' .
+        '<input type="file" name="' . h($name) . '" accept="' . h($accept) . '" data-file-upload' .
+        ($dataAttribute !== "" ? ' ' . h($dataAttribute) : '') . ' required>' .
+        '<span class="file-upload-fallback field-hint">' . h($hint) . '</span></label>';
+}
+
 function select_field(
     string $label,
     string $name,

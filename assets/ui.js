@@ -123,6 +123,44 @@
                 ?.innerText.trim()
                 .replace(/\n+/g, " / ") || "";
         const subject = name ? `รายการ: ${name}\n` : "";
+        if (action === "executive_personal_save") {
+            return { title: "บันทึกฉบับรายงานนี้?", text: "เก็บข้อมูล ประวัติที่เลือก และรูปตามตัวอย่างนี้ เพื่อดาวน์โหลด PDF/Word ภายหลัง การแก้ข้อมูลต้นทางจะไม่เปลี่ยนฉบับที่บันทึกแล้ว" };
+        }
+        if (action === "executive_personal_version_delete") {
+            return { title: "ยืนยันลบฉบับรายงาน?", text: subject + "ลบเฉพาะฉบับรายงานและรูปสำเนาในฉบับนี้ ข้อมูลบุคคลและประวัติต้นทางยังอยู่ กู้คืนฉบับนี้ผ่านหน้าจอไม่ได้", danger: true };
+        }
+        if (["executive_group_delete", "executive_position_delete"].includes(action)) {
+            return { title: action === "executive_group_delete" ? "ยืนยันลบหมวดตำแหน่ง?" : "ยืนยันลบกรอบตำแหน่ง?", text: (submitter?.dataset.deleteLabel || "") + "\nลบเฉพาะกรอบหรือหมวดนี้ ไม่ลบข้อมูลบุคคล การศึกษา หรือทะเบียนลา กู้คืนผ่านหน้าจอไม่ได้", danger: true };
+        }
+        if (action === "executive_link_add") {
+            return { title: "ยืนยันเชื่อมแฟ้มกับผู้บริหาร?", text: (submitter?.dataset.linkLabel || "") + "\nข้อมูลจะแสดงจากทะเบียนลาต้นฉบับ กรุณายืนยันว่าเป็นบุคคลเดียวกัน" };
+        }
+        if (["executive_photo_delete", "executive_link_remove"].includes(action)) {
+            return {
+                title: action === "executive_photo_delete" ? "ยืนยันลบรูปผู้บริหาร?" : "ยืนยันยกเลิกเชื่อมแฟ้ม?",
+                text: (submitter?.dataset.deleteLabel || "") + "\n" + (action === "executive_photo_delete"
+                    ? "ลบเฉพาะรูปที่เก็บไว้ ข้อมูลและประวัติผู้บริหารยังอยู่"
+                    : "เอาเฉพาะการเชื่อมออก แฟ้มลาศึกษา/ฝึกอบรมต้นฉบับยังอยู่ในทะเบียน"),
+                danger: true,
+            };
+        }
+        if (action === "executive_import_commit") {
+            return {
+                title: "ยืนยันนำเข้าข้อมูลผู้บริหาร?",
+                text: `บันทึกเฉพาะ ${form.querySelectorAll('input[name="pick[]"]:checked').length} รายการที่เลือก กรุณาตรวจชื่อและข้อมูลที่จะเปลี่ยนก่อนยืนยัน`,
+            };
+        }
+        if (["executive_delete", "executive_career_delete", "executive_education_delete"].includes(action)) {
+            return {
+                title: action === "executive_delete" ? "ยืนยันลบข้อมูลผู้บริหารถาวร?" : action === "executive_education_delete" ? "ยืนยันลบประวัติการศึกษารายการนี้?" : "ยืนยันลบประวัติดำรงตำแหน่ง?",
+                text: (submitter?.dataset.deleteLabel || "") + "\n" +
+                    (action === "executive_delete"
+                        ? "ข้อมูลบุคคล รูป การศึกษา ประวัติดำรงตำแหน่ง และฉบับรายงานที่บันทึกทั้งหมดของท่านนี้จะถูกลบ แฟ้มลาต้นฉบับยังอยู่"
+                        : "จะลบเฉพาะรายการประวัตินี้ ข้อมูลบุคคลและรายการอื่นยังอยู่") +
+                    "\nกู้คืนผ่านหน้าจอไม่ได้ ประวัติการทำรายการยังเก็บไว้ กรุณาตรวจสอบก่อนยืนยัน",
+                danger: true,
+            };
+        }
         if (["case_delete", "entry_delete"].includes(action)) {
             const label = submitter?.dataset.deleteLabel || "";
             const kind = form.elements.namedItem("entry_kind")?.value;

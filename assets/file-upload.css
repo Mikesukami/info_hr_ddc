@@ -1,0 +1,97 @@
+.file-upload {
+    display: block;
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+}
+.executive-photo-controls .file-upload {
+    flex: 1 1 340px;
+}
+.file-upload-surface {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 82px;
+    margin: 6px 0 0;
+    padding: 12px 14px;
+    border: 1px dashed #b8b0d8;
+    border-radius: 8px;
+    background: #faf9ff;
+    color: #494170;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.file-upload-surface[hidden] { display: none; }
+.file-upload.is-enhanced .file-upload-fallback { display: none; }
+.file-upload.is-enhanced input[data-file-upload] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    clip-path: inset(50%);
+}
+.file-upload-surface > * { pointer-events: none; }
+.file-upload-symbol {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: #eeebfb;
+    color: #5147cd;
+}
+.file-upload-symbol .icon { width: 21px; height: 21px; }
+.file-upload-copy { flex: 1; min-width: 0; }
+.file-upload-copy strong {
+    display: block;
+    color: #393152;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.file-upload-meta {
+    display: block;
+    margin-top: 3px;
+    color: #6d6684;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.file-upload-button {
+    flex: 0 0 auto;
+    padding: 6px 11px;
+    color: #4b429b;
+    background: #fff;
+    border: 1px solid #d8d1ef;
+    border-radius: 5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.file-upload-surface:hover,
+.file-upload:focus-within .file-upload-surface,
+.file-upload-surface.is-dragging {
+    border-color: #7465cf;
+    background: #f1eeff;
+    box-shadow: 0 0 0 3px #7562d015;
+}
+.file-upload:has(input:focus-visible) .file-upload-surface {
+    outline: 2px solid #7465cf;
+    outline-offset: 2px;
+}
+.file-upload:has(input[aria-invalid="true"]) .file-upload-surface {
+    border-color: #b95166;
+}
+.file-upload.has-file .file-upload-surface {
+    border-style: solid;
+}
+.file-upload.is-enhanced .field-error { display: block; }
+.file-upload.is-enhanced .field-error[hidden] { display: none; }
+@media (max-width: 560px) {
+    .file-upload-surface { flex-wrap: wrap; padding: 10px; gap: 9px; }
+    .file-upload-copy { flex-basis: calc(100% - 50px); }
+    .file-upload-button { margin-left: 47px; }
+}

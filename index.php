@@ -10,6 +10,11 @@ try {
     require __DIR__ . "/app/records.php";
     require __DIR__ . "/app/references.php";
     require __DIR__ . "/app/user_profiles.php";
+    require __DIR__ . "/app/executives.php";
+    require __DIR__ . "/app/executive_positions.php";
+    require __DIR__ . "/app/executive_reports.php";
+    require __DIR__ . "/app/executive_personal_reports.php";
+    require __DIR__ . "/app/executive_import.php";
     require __DIR__ . "/app/view_helpers.php";
     require __DIR__ . "/app/views/content.php";
     require __DIR__ . "/app/export.php";
@@ -42,6 +47,72 @@ try {
         }
         try {
             switch ($action) {
+                case "executive_personal_preview":
+                    executive_personal_preview_action();
+                    break;
+                case "executive_personal_save":
+                    executive_personal_save_action();
+                    break;
+                case "executive_personal_version_delete":
+                    executive_personal_version_delete_action();
+                    break;
+                case "executive_group_save":
+                    executive_group_save_action();
+                    break;
+                case "executive_position_save":
+                    executive_position_save_action();
+                    break;
+                case "executive_group_delete":
+                    executive_position_delete_action(true);
+                    break;
+                case "executive_position_delete":
+                    executive_position_delete_action();
+                    break;
+                case "executive_photo_save":
+                    executive_photo_save_action();
+                    break;
+                case "executive_photo_delete":
+                    executive_photo_delete_action();
+                    break;
+                case "executive_link_add":
+                    executive_link_add_action();
+                    break;
+                case "executive_link_report":
+                    executive_link_update_action();
+                    break;
+                case "executive_link_remove":
+                    executive_link_update_action(true);
+                    break;
+                case "executive_import_upload":
+                    executive_import_upload_action();
+                    break;
+                case "executive_import_preview":
+                    executive_import_preview_action();
+                    break;
+                case "executive_import_commit":
+                    executive_import_commit_action();
+                    break;
+                case "executive_import_cancel":
+                    executive_import_cancel_action();
+                    break;
+                case "executive_education_save":
+                    executive_education_save_action();
+                    break;
+                case "executive_education_delete":
+                    executive_education_delete_action();
+                    break;
+                case "executive_save":
+                    executive_save_action();
+                    break;
+                case "executive_career_save":
+                    executive_career_save_action();
+                    break;
+                case "executive_delete":
+                    executive_delete_action();
+                    break;
+                case "executive_career_delete":
+                    executive_delete_action(true);
+                    break;
                 case "login":
                     login_action();
                     break;
@@ -147,6 +218,7 @@ try {
                     "current_password",
                     "csrf",
                     "token",
+                    "batch_token",
                     "action",
                 ]
                 as $secret
@@ -156,6 +228,20 @@ try {
             $_SESSION["old"] = array_filter($old, fn($v) => is_scalar($v));
             flash($e->getMessage(), "error");
             $back = match ($action) {
+                "executive_personal_preview", "executive_personal_save" => "executive_personal_report",
+                "executive_personal_version_delete" => "executive_detail",
+                "executive_group_save" => "executive_group_form",
+                "executive_position_save" => "executive_position_form",
+                "executive_group_delete", "executive_position_delete" => "executive_positions",
+                "executive_photo_save", "executive_photo_delete", "executive_link_report", "executive_link_remove" => "executive_detail",
+                "executive_link_add" => "executive_links",
+                "executive_import_upload", "executive_import_preview", "executive_import_commit", "executive_import_cancel" => "executive_import",
+                "executive_education_save" => "executive_education_form",
+                "executive_education_delete" => "executive_detail",
+                "executive_save" => "executive_form",
+                "executive_career_save" => "executive_career_form",
+                "executive_career_delete" => "executive_detail",
+                "executive_delete" => "executives",
                 "profile_save" => "profile",
                 "user_profile_save" => "user_profile",
                 "case_save" => "case_form",
@@ -175,6 +261,26 @@ try {
                 default => $action,
             };
             $params = [];
+            if (in_array($action, ["executive_personal_preview", "executive_personal_save", "executive_personal_version_delete"], true) && is_scalar($_POST["executive_id"] ?? null)) {
+                $params["id"] = (int) $_POST["executive_id"];
+            }
+            if (in_array($action, ["executive_group_save", "executive_position_save"], true) && !empty($_POST["id"]) && is_scalar($_POST["id"])) {
+                $params["id"] = (int) $_POST["id"];
+            }
+            if (in_array($action, ["executive_photo_save", "executive_photo_delete", "executive_link_add", "executive_link_report", "executive_link_remove"], true) && is_scalar($_POST["executive_id"] ?? null)) {
+                $params["id"] = (int) $_POST["executive_id"];
+            }
+            if ($action === "executive_save" && !empty($_POST["id"]) && is_scalar($_POST["id"])) {
+                $params["id"] = (int) $_POST["id"];
+            }
+            if (in_array($action, ["executive_career_save", "executive_career_delete", "executive_education_save", "executive_education_delete"], true)) {
+                if (is_scalar($_POST["executive_id"] ?? null)) {
+                    $params["id"] = (int) $_POST["executive_id"];
+                }
+                if (in_array($action, ["executive_career_save", "executive_education_save"], true) && !empty($_POST["entry_id"]) && is_scalar($_POST["entry_id"])) {
+                    $params["entry_id"] = (int) $_POST["entry_id"];
+                }
+            }
             if ($action === "entry_delete" && is_scalar($_POST["case_id"] ?? null)) {
                 $params["id"] = (int) $_POST["case_id"];
             }
@@ -246,6 +352,18 @@ try {
     }
     if ($page === "export") {
         export_view();
+    }
+    if ($page === "executive_photo") {
+        executive_photo_response();
+    }
+    if ($page === "executive_import_template") {
+        executive_import_template_response();
+    }
+    if ($page === "executive_position_export") {
+        executive_report_export();
+    }
+    if ($page === "executive_personal_export") {
+        executive_personal_export();
     }
     $old = $_SESSION["old"] ?? [];
     unset($_SESSION["old"]);

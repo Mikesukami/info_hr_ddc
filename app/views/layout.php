@@ -1,5 +1,19 @@
 <?php defined("APP_ENTRY") || exit();
 $titles = [
+    "executives" => "ข้อมูลผู้บริหาร",
+    "executive_detail" => "ข้อมูลรายบุคคลผู้บริหาร",
+    "executive_form" => "บันทึกข้อมูลผู้บริหาร",
+    "executive_career_form" => "ประวัติดำรงตำแหน่งผู้บริหาร",
+    "executive_education_form" => "ประวัติการศึกษาผู้บริหาร",
+    "executive_import" => "นำเข้าข้อมูลผู้บริหาร",
+    "executive_links" => "เชื่อมทะเบียนลาผู้บริหาร",
+    "executive_positions" => "กรอบตำแหน่งบริหาร",
+    "executive_group_form" => "หมวดตำแหน่งบริหาร",
+    "executive_position_form" => "บันทึกกรอบตำแหน่ง",
+    "executive_position_report" => "รายงานผู้บริหาร",
+    "executive_personal_report" => "จัดรายงานรายบุคคล",
+    "executive_report_versions" => "ฉบับรายงานรายบุคคล",
+    "executive_report_version" => "รายงานรายบุคคลที่บันทึกไว้",
     "registry" => "ทะเบียนการลา",
     "ledger" => "ทะเบียนแบบ Excel",
     "overview" => "ภาพรวม",
@@ -29,6 +43,7 @@ $workspaceLinks = [
     "registry" => "files",
     "ledger" => "file-text",
     "reports" => "chart-no-axes-combined",
+    "executives" => "users",
 ];
 $adminLinks = [
     "users" => "users",
@@ -51,7 +66,7 @@ $pendingUserRequests = pending_user_requests();
     <link rel="stylesheet" href="assets/navigation.css?v=2">
     <script src="assets/navigation.js?v=3" defer></script>
     <script src="assets/app.js?v=4" defer></script>
-    <script src="assets/ui.js?v=10" defer></script>
+    <script src="assets/ui.js?v=15" defer></script>
     <link rel="stylesheet" href="assets/notifications.css?v=1">
     <script src="assets/notifications.js?v=1" defer></script>
     <?php if (in_array($page, ["registry", "ledger"], true)): ?>
@@ -81,6 +96,19 @@ $pendingUserRequests = pending_user_requests();
         <script src="assets/leave-fields.js?v=3" defer></script>
     <?php endif; ?>
     <!-- ขนาดพื้นที่ทำงานและแสงช่องกรอก โหลดหลังรูปแบบเฉพาะหน้า -->
+    <?php if (str_starts_with($page, "executive")): ?>
+        <link rel="stylesheet" href="assets/executives.css?v=10">
+    <?php endif; ?>
+    <?php if ($page === "executive_detail"): ?>
+        <script src="assets/executive-photo.js?v=3" defer></script>
+    <?php endif; ?>
+    <?php if ($page === "executive_import"): ?>
+        <script src="assets/executive-import.js?v=1" defer></script>
+    <?php endif; ?>
+    <?php if (in_array($page, ["executive_detail", "executive_import"], true)): ?>
+        <link rel="stylesheet" href="assets/file-upload.css?v=1">
+        <script src="assets/file-upload.js?v=1" defer></script>
+    <?php endif; ?>
     <link rel="stylesheet" href="assets/density.css?v=2">
 </head>
 <body<?= $useAuthTheme ? ' class="login-page' . ($page === "register" ? ' register-page' : '') . '"' : ($page === "settings" ? ' class="settings-page"' : "") ?>>

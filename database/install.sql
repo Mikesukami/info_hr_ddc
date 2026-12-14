@@ -2,7 +2,7 @@
 CREATE DATABASE IF NOT EXISTS study_leave CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE study_leave;
 -- Select/create the database with utf8mb4_general_ci before importing this file.
--- Schema v4: user profiles and course batches. Fresh installation only; never import over existing tables.
+-- Schema v10: executive photos in private uploads. Fresh installation only.
 SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
 
 CREATE TABLE users (
@@ -264,3 +264,208 @@ INSERT INTO reference_values(group_name,label,created_by,updated_by) VALUES('cou
 INSERT INTO reference_values(group_name,label,created_by,updated_by) VALUES('country','มาเลเซีย',1,1);
 INSERT INTO reference_values(group_name,label,created_by,updated_by) VALUES('country','อินโดนีเซีย',1,1);
 COMMIT;
+
+-- ระยะ 2: เลือกฐานข้อมูลเดิมใน phpMyAdmin แล้ว Import ไฟล์นี้ครั้งเดียว
+-- เพิ่มเฉพาะตารางใหม่ ไม่แก้หรือลบ users / ทะเบียนลาเดิม
+SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
+
+CREATE TABLE executives (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ full_name VARCHAR(200) NOT NULL,
+ national_id CHAR(13) NULL,
+ position_number VARCHAR(50) NOT NULL DEFAULT '',
+ position_type VARCHAR(200) NOT NULL DEFAULT '',
+ job_title VARCHAR(200) NOT NULL DEFAULT '',
+ position_level VARCHAR(200) NOT NULL DEFAULT '',
+ org_id BIGINT UNSIGNED NULL,
+ org_ass_id BIGINT UNSIGNED NULL,
+ birth_date DATE NULL,
+ service_start_date DATE NULL,
+ department_start_date DATE NULL,
+ position_start_date DATE NULL,
+ level_start_date DATE NULL,
+ retirement_date DATE NULL,
+ previous_level_start_date DATE NULL,
+ previous_position_type VARCHAR(200) NOT NULL DEFAULT '',
+ previous_position_level VARCHAR(200) NOT NULL DEFAULT '',
+ education_text TEXT NOT NULL,
+ active TINYINT(1) NOT NULL DEFAULT 1,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ created_by BIGINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY uq_executive_national_id(national_id),
+ INDEX ix_executive_name(full_name),
+ INDEX ix_executive_active(active,id),
+ FOREIGN KEY(org_id) REFERENCES reference_values(id),
+ FOREIGN KEY(org_ass_id) REFERENCES reference_values(id),
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE executive_career_history (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ executive_id BIGINT UNSIGNED NOT NULL,
+ movement_date DATE NULL,
+ movement_type VARCHAR(200) NOT NULL DEFAULT '',
+ job_title VARCHAR(200) NOT NULL DEFAULT '',
+ position_level VARCHAR(200) NOT NULL DEFAULT '',
+ position_number VARCHAR(50) NOT NULL DEFAULT '',
+ org_label VARCHAR(200) NOT NULL DEFAULT '',
+ department_label VARCHAR(200) NOT NULL DEFAULT '',
+ created_by BIGINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(executive_id) REFERENCES executives(id),
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id),
+ INDEX ix_executive_career(executive_id,movement_date,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- -- สำหรับผู้ที่ติดตั้ง executives ระยะ 2 แล้ว: Import ครั้งเดียวในฐานข้อมูลเดิม
+-- ย้ายข้อความการศึกษาเดิมเป็นหนึ่งรายการ โดยไม่เดาแยกบรรทัด/ระดับ
+SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE TABLE IF NOT EXISTS executive_education_history (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ executive_id BIGINT UNSIGNED NOT NULL,
+ description TEXT NOT NULL,
+ created_by BIGINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(executive_id) REFERENCES executives(id),
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id),
+ INDEX ix_executive_education(executive_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+START TRANSACTION;
+INSERT INTO executive_education_history(executive_id,description,created_by,updated_by,created_at,updated_at)
+ SELECT x.id,x.education_text,x.created_by,x.updated_by,x.created_at,x.updated_at
+ FROM executives x
+ WHERE TRIM(x.education_text)<>''
+ AND NOT EXISTS (
+  SELECT 1 FROM executive_education_history e
+  WHERE e.executive_id=x.id AND BINARY e.description=BINARY x.education_text
+ );
+
+-- ล้างสำเนาเดิมเฉพาะเมื่อมีข้อความครบตรงกันในตารางใหม่แล้ว
+-- เพื่อให้แก้/ลบประวัติแล้วไม่มีข้อความเก่าซ่อนค้างในตารางบุคคล
+UPDATE executives x
+ JOIN executive_education_history e
+ ON e.executive_id=x.id AND BINARY e.description=BINARY x.education_text
+ SET x.education_text=''
+ WHERE TRIM(x.education_text)<>'';
+COMMIT;
+
+-- สำรองฐานข้อมูลก่อน และ Import ครั้งเดียวหลังระยะ 3
+SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
+ALTER TABLE executive_education_history ADD COLUMN note TEXT NULL;
+ALTER TABLE executive_career_history ADD COLUMN note TEXT NULL;
+
+-- เก็บเฉพาะ JPEG ที่ย่อและบีบอัดแล้ว ไม่มีไฟล์ต้นฉบับหรือ public upload directory
+CREATE TABLE executive_photos (
+ executive_id BIGINT UNSIGNED PRIMARY KEY,
+ photo_data MEDIUMBLOB NULL,
+ photo_file VARCHAR(48) CHARACTER SET ascii NULL,
+ byte_size INT UNSIGNED NOT NULL,
+ width SMALLINT UNSIGNED NOT NULL,
+ height SMALLINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(executive_id) REFERENCES executives(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- หนึ่งแฟ้มลาเป็นของบุคคลเดียว ไม่เชื่อมให้หลายผู้บริหารโดยเผลอ
+CREATE TABLE executive_leave_links (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ executive_id BIGINT UNSIGNED NOT NULL,
+ case_id BIGINT UNSIGNED NOT NULL,
+ include_in_report TINYINT(1) NOT NULL DEFAULT 1,
+ created_by BIGINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY uq_executive_link_case(case_id),
+ INDEX ix_executive_links(executive_id,id),
+ FOREIGN KEY(executive_id) REFERENCES executives(id),
+ FOREIGN KEY(case_id) REFERENCES leave_cases(id) ON DELETE CASCADE,
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Import ครั้งเดียวหลังระยะ 4 ไม่แก้ข้อมูลบุคคลหรือทะเบียนลาเดิม
+SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE TABLE executive_position_groups (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(200) NOT NULL,
+ layout ENUM('deputy','legal','internal','expert') NOT NULL,
+ sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+ active TINYINT(1) NOT NULL DEFAULT 1,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ created_by BIGINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id),
+ INDEX ix_executive_group_order(active,sort_order,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE executive_positions (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ group_id BIGINT UNSIGNED NOT NULL,
+ unit_label VARCHAR(200) NOT NULL DEFAULT '',
+ management_title VARCHAR(200) NOT NULL,
+ job_title VARCHAR(200) NOT NULL DEFAULT '',
+ position_level VARCHAR(200) NOT NULL DEFAULT '',
+ position_number VARCHAR(50) NOT NULL DEFAULT '',
+ specialization VARCHAR(200) NOT NULL DEFAULT '',
+ affiliation VARCHAR(200) NOT NULL DEFAULT '',
+ holder_id BIGINT UNSIGNED NULL,
+ acting_id BIGINT UNSIGNED NULL,
+ holder_display_title VARCHAR(200) NOT NULL DEFAULT '',
+ acting_display_title VARCHAR(200) NOT NULL DEFAULT '',
+ acting_label VARCHAR(100) NOT NULL DEFAULT 'รักษาการ',
+ vacancy_date DATE NULL,
+ note TEXT NOT NULL,
+ sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+ active TINYINT(1) NOT NULL DEFAULT 1,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ created_by BIGINT UNSIGNED NOT NULL,
+ updated_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(group_id) REFERENCES executive_position_groups(id),
+ FOREIGN KEY(holder_id) REFERENCES executives(id),
+ FOREIGN KEY(acting_id) REFERENCES executives(id),
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ FOREIGN KEY(updated_by) REFERENCES users(id),
+ INDEX ix_executive_position_order(group_id,active,sort_order,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- สำรอง DB แล้ว Import ครั้งเดียวหลังระยะ 5
+SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
+ALTER TABLE executives ADD COLUMN report_sequence INT UNSIGNED NOT NULL DEFAULT 0;
+CREATE TABLE executive_report_versions (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ executive_id BIGINT UNSIGNED NOT NULL,
+ version_no INT UNSIGNED NOT NULL,
+ title VARCHAR(200) NOT NULL,
+ as_of DATE NOT NULL,
+ source_revision INT UNSIGNED NOT NULL,
+ content_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+ report_payload MEDIUMTEXT NOT NULL,
+ photo_data MEDIUMBLOB NULL,
+ photo_file VARCHAR(48) CHARACTER SET ascii NULL,
+ created_by BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY uq_executive_report_number(executive_id,version_no),
+ UNIQUE KEY uq_executive_report_content(executive_id,content_hash),
+ FOREIGN KEY(executive_id) REFERENCES executives(id),
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ INDEX ix_executive_report_created(executive_id,created_at,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
